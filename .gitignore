@@ -1,0 +1,8 @@
+.env
+.env.*
+*.log
+*.dump
+*.backup
+.DS_Store
+Thumbs.db
+.vscode/
