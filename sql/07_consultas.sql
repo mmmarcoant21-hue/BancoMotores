@@ -1,3 +1,8 @@
+-- Agenda com data fixa: atrasada, em dia, próximos 7 dias e vence hoje.
+SELECT * FROM fn_planejamento_manutencao(DATE '2026-11-22') ORDER BY proxima_data,codigo;
+-- Ausência de medição não equivale a zero horas.
+SELECT * FROM vw_medicoes_pendentes ORDER BY semana_inicio DESC,codigo LIMIT 40;
+
 -- 1. Situação atual.
 SELECT * FROM vw_status_motores ORDER BY codigo;
 -- 2. Histórico das manutenções.

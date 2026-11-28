@@ -28,6 +28,15 @@ INSERT INTO manutencoes(motor_id,funcionario_id,tipo_id,data_inicio,data_fim,des
 (2,1,1,'2026-11-12 08:00','2026-11-12 11:00','Revisao programada',250),
 (3,3,3,'2026-11-13 08:00','2026-11-13 10:00','Avaliacao de condicao',180),
 (4,2,2,'2026-11-19 10:00',NULL,'Diagnostico em andamento',0);
+-- Planos recorrentes para a demonstração da agenda.
+INSERT INTO planos_manutencao(motor_id,tipo_id,descricao,primeira_data,intervalo_dias) VALUES
+(1,1,'Inspecao preventiva da prensa','2026-11-20',30),
+(2,1,'Revisao preventiva da esteira','2026-11-12',30),
+(3,3,'Acompanhamento de vibracao','2026-11-25',15),
+(4,1,'Inspecao preventiva da bomba','2026-11-22',30);
+-- A revisão concluída atende ao plano da esteira; próxima data: 12/12/2026.
+UPDATE manutencoes SET plano_id=2 WHERE id=3;
+
 -- Gastos com manutenção são gerados pelo trigger; aqui entram despesas independentes.
 INSERT INTO gastos_motores(motor_id,data_gasto,categoria,descricao,valor) VALUES
 (1,'2026-11-20','ENERGIA','Rateio demonstrativo de energia',200),

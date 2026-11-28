@@ -1,3 +1,19 @@
+CREATE VIEW vw_planejamento_manutencao AS
+SELECT * FROM fn_planejamento_manutencao(CURRENT_DATE);
+
+-- Inclui semanas encerradas mesmo quando faltam ambas as medições.
+CREATE VIEW vw_medicoes_pendentes AS
+SELECT m.id AS motor_id, m.codigo, s.semana::date AS semana_inicio,
+       p.id IS NULL AS faltam_partidas, h.id IS NULL AS faltam_horas
+FROM motores m
+CROSS JOIN LATERAL generate_series(
+    date_trunc('week', m.data_instalacao::timestamp),
+    date_trunc('week', CURRENT_DATE::timestamp) - interval '1 week', interval '1 week'
+) AS s(semana)
+LEFT JOIN partidas_semanais p ON p.motor_id=m.id AND p.semana_inicio=s.semana::date
+LEFT JOIN tempo_funcionamento h ON h.motor_id=m.id AND h.semana_inicio=s.semana::date
+WHERE p.id IS NULL OR h.id IS NULL;
+
 CREATE VIEW vw_status_motores AS
 SELECT m.id, m.codigo, m.modelo, m.setor, m.status,
        (SELECT count(*) FROM registro_falhas f WHERE f.motor_id=m.id AND f.data_resolucao IS NULL) AS falhas_abertas,

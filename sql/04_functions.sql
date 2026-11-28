@@ -1,3 +1,36 @@
+-- Consulta reproduzível por data. O vencimento no próprio dia exige atenção.
+CREATE FUNCTION fn_planejamento_manutencao(p_data date DEFAULT CURRENT_DATE)
+RETURNS TABLE (plano_id integer, motor_id integer, codigo varchar, descricao text,
+    proxima_data date, dias_atraso integer, situacao text)
+LANGUAGE plpgsql STABLE AS $$
+BEGIN
+    IF p_data IS NULL THEN
+        RAISE EXCEPTION 'Data de referencia obrigatoria';
+    END IF;
+    RETURN QUERY
+    WITH agenda AS (
+        SELECT p.id, p.motor_id, m.codigo, p.descricao,
+            COALESCE(max(a.data_fim)::date + p.intervalo_dias, p.primeira_data) AS vencimento,
+            EXISTS (SELECT 1 FROM manutencoes aberta
+                WHERE aberta.plano_id=p.id AND aberta.data_inicio < p_data+1
+                  AND (aberta.data_fim IS NULL OR aberta.data_fim >= p_data+1)) AS em_execucao
+        FROM planos_manutencao p
+        JOIN motores m ON m.id=p.motor_id
+        LEFT JOIN manutencoes a ON a.plano_id=p.id AND a.data_fim < p_data+1
+        WHERE p.ativo
+        GROUP BY p.id, m.codigo
+    )
+    SELECT ag.id, ag.motor_id, ag.codigo, ag.descricao, ag.vencimento,
+        greatest(p_data-ag.vencimento, 0),
+        CASE WHEN ag.em_execucao THEN 'EM_EXECUCAO'
+             WHEN ag.vencimento < p_data THEN 'ATRASADA'
+             WHEN ag.vencimento = p_data THEN 'VENCE_HOJE'
+             WHEN ag.vencimento <= p_data+7 THEN 'PROXIMOS_7_DIAS'
+             ELSE 'EM_DIA' END
+    FROM agenda ag;
+END;
+$$;
+
 CREATE FUNCTION fn_calcular_gasto_motor(p_motor integer) RETURNS numeric
 LANGUAGE sql STABLE AS $$
     SELECT COALESCE(sum(valor),0) FROM gastos_motores WHERE motor_id=p_motor;

@@ -21,17 +21,31 @@ CREATE TABLE tipos_manutencao (
     nome varchar(40) NOT NULL UNIQUE,
     descricao text NOT NULL
 );
+-- Apenas conclusões vinculadas renovam o vencimento inicial do plano.
+CREATE TABLE planos_manutencao (
+    id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    motor_id integer NOT NULL REFERENCES motores(id),
+    tipo_id integer NOT NULL REFERENCES tipos_manutencao(id),
+    descricao text NOT NULL CHECK (btrim(descricao) <> ''),
+    primeira_data date NOT NULL,
+    intervalo_dias integer NOT NULL CHECK (intervalo_dias > 0),
+    ativo boolean NOT NULL DEFAULT true,
+    UNIQUE (id, motor_id, tipo_id)
+);
 CREATE TABLE manutencoes (
     id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     motor_id integer NOT NULL REFERENCES motores(id),
     funcionario_id integer NOT NULL REFERENCES funcionarios(id),
     tipo_id integer NOT NULL REFERENCES tipos_manutencao(id),
     data_inicio timestamp NOT NULL,
+    plano_id integer,
     data_fim timestamp,
     descricao text NOT NULL,
     custo numeric(12,2) NOT NULL DEFAULT 0 CHECK (custo >= 0),
     CHECK (data_fim IS NULL OR data_fim >= data_inicio),
-    UNIQUE (id, motor_id)
+    UNIQUE (id, motor_id),
+    FOREIGN KEY (plano_id, motor_id, tipo_id)
+        REFERENCES planos_manutencao(id, motor_id, tipo_id)
 );
 CREATE TABLE partidas_semanais (
     id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -69,6 +83,10 @@ CREATE TABLE gastos_motores (
     CHECK ((categoria = 'MANUTENCAO') = (manutencao_id IS NOT NULL))
 );
 CREATE INDEX idx_manutencoes_motor_data ON manutencoes(motor_id, data_inicio);
+CREATE UNIQUE INDEX uq_manutencao_aberta_plano ON manutencoes(plano_id)
+    WHERE plano_id IS NOT NULL AND data_fim IS NULL;
+CREATE INDEX idx_manutencoes_plano ON manutencoes(plano_id, data_fim);
+CREATE INDEX idx_planos_motor_tipo ON planos_manutencao(motor_id, tipo_id);
 CREATE INDEX idx_manutencoes_funcionario ON manutencoes(funcionario_id);
 CREATE INDEX idx_manutencoes_tipo ON manutencoes(tipo_id);
 CREATE INDEX idx_falhas_motor_data ON registro_falhas(motor_id, data_falha);

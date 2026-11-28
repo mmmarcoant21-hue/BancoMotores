@@ -10,8 +10,10 @@ Armazenar e consultar dados de motores de uma empresa industrial para apoiar o a
 
 | Requisito | Arquivo |
 |---|---|
-| Modelo lógico | `docs/modelo_logico.png` / `.svg` |
-| Modelo físico | `docs/modelo_fisico.png` / `.svg` e `sql/01_ddl.sql` |
+| Modelo lógico | `docs/modelo_dados.md` (diagrama Mermaid) |
+| Modelo físico | `sql/01_ddl.sql` (tipos, chaves, restrições e índices) |
+| Planejamento recorrente | `planos_manutencao`, `fn_planejamento_manutencao` e `vw_planejamento_manutencao` |
+| Cobertura das medições | `vw_medicoes_pendentes` |
 | DDL | `sql/01_ddl.sql` |
 | DML | `sql/02_dml.sql` |
 | Views | `sql/03_views.sql` |
@@ -40,7 +42,9 @@ A instalação usa uma transação e requer um banco vazio. Não execute a carga
 
 ### Alternativa: pgAdmin ou extensão SQL do VS Code
 
-Conecte ao banco `postgres`, execute `00_database.sql` sozinho (sem transação), depois abra uma nova conexão no banco `gestao_motores`. Execute cada arquivo nesta ordem: `01_ddl`, `03_views`, `04_functions`, `05_procedures`, `06_triggers`, `02_dml`, `07_consultas`. A carga vem depois dos triggers para gerar os gastos e status automaticamente. Os arquivos mestres usam metacomandos do `psql`, que não devem ser executados no editor SQL comum. Para rodar os testes individualmente nesse editor, remova apenas a linha `\set ON_ERROR_STOP on` e execute cada arquivo completo.
+Conecte ao banco `postgres`, execute `00_database.sql` sozinho (sem transação), depois abra uma nova conexão no banco `gestao_motores`. Execute cada arquivo nesta ordem: `01_ddl`, `04_functions`, `03_views`, `05_procedures`, `06_triggers`, `02_dml`, `07_consultas`. As views dependem das funções e a carga vem depois dos triggers para gerar os gastos e status automaticamente. Os arquivos mestres usam metacomandos do `psql`, que não devem ser executados no editor SQL comum. Nesse editor, rode os três arquivos de teste, na ordem do mestre, entre `BEGIN` e `ROLLBACK` na mesma conexão.
+
+Esta versão altera o esquema (adiciona planos e o vínculo nas manutenções). Para avaliar em uma instalação antiga, use outro banco vazio e execute `instalar.sql` nele. O instalador não é uma migração e não deve ser executado sobre dados existentes.
 
 ## 4. Organização do repositório
 
@@ -50,8 +54,7 @@ gestao-motores-industriais/
 ├── .gitignore
 ├── docs/
 │   ├── descricao_projeto.md
-│   ├── modelo_logico.png / .svg / .dot
-│   ├── modelo_fisico.png / .svg / .dot
+│   ├── modelo_dados.md
 │   └── roteiro_apresentacao.md
 ├── sql/
 │   ├── 00_database.sql
@@ -76,6 +79,9 @@ gestao-motores-industriais/
 SELECT * FROM vw_status_motores ORDER BY codigo;
 SELECT * FROM vw_gastos_por_motor ORDER BY gasto_total DESC;
 SELECT codigo, fn_avaliar_risco_motor(id, DATE '2026-11-22') AS risco FROM motores;
+SELECT * FROM fn_planejamento_manutencao(DATE '2026-11-22') ORDER BY proxima_data;
+SELECT * FROM vw_planejamento_manutencao; -- usa a data atual do banco
+SELECT * FROM vw_medicoes_pendentes ORDER BY semana_inicio DESC, codigo;
 ```
 
 Resultados esperados a partir da carga inicial (valores calculados dos dados fictícios):
@@ -87,9 +93,34 @@ Resultados esperados a partir da carga inicial (valores calculados dos dados fic
 | M-003 | OPERACIONAL | 32 | 182 | 0 | 260 | BAIXO |
 | M-004 | EM_MANUTENCAO | 97 | 273 | 1 | 150 | MEDIO |
 
+Na agenda de 22/11/2026, M-001 está atrasado em 2 dias; M-004 vence hoje; M-003 vence em 25/11; M-002 vence em 12/12, pois sua revisão vinculada foi concluída em 12/11 e o intervalo é de 30 dias.
+
+Para demonstrar uma execução planejada sem alterar a carga, execute o bloco completo na mesma conexão:
+
+```sql
+BEGIN;
+CALL sp_iniciar_manutencao_planejada(1, 1, TIMESTAMP '2026-11-22 08:00');
+SELECT id, plano_id, data_inicio FROM manutencoes WHERE plano_id=1 AND data_fim IS NULL;
+-- Conclui o serviço recém-aberto usando o ID consultado automaticamente.
+DO $$
+DECLARE v_id integer;
+BEGIN
+    SELECT id INTO STRICT v_id FROM manutencoes WHERE plano_id=1 AND data_fim IS NULL;
+    CALL sp_finalizar_manutencao(v_id, TIMESTAMP '2026-11-22 12:00', 120);
+END;
+$$;
+SELECT * FROM fn_planejamento_manutencao(DATE '2026-11-22');
+ROLLBACK;
+```
+
 ## 6. Regras e limitações
 
 - Cada motor tem no máximo uma medição de partidas e uma de horas por semana (iniciada na segunda-feira).
+- A view de medições pendentes considera todas as semanas encerradas desde a semana da instalação, inclusive a primeira semana parcial. A carga fictícia só contém novembro de 2026, portanto as lacunas anteriores também aparecem. Zero medido é diferente de ausência; a semana atual não é cobrada antes de encerrar.
+- Cada plano possui tipo, motor, primeiro vencimento e intervalo positivo em dias. A próxima data é a conclusão vinculada mais recente mais o intervalo; sem conclusão, vale o primeiro vencimento. Serviços avulsos não renovam planos.
+- Um plano admite apenas uma manutenção aberta. A procedure de início exige plano e funcionário ativos; a chave composta também impede vincular diretamente uma manutenção ao motor ou tipo incorreto.
+- A agenda prioriza `EM_EXECUCAO`, depois `ATRASADA`, `VENCE_HOJE`, `PROXIMOS_7_DIAS` e `EM_DIA`. `dias_atraso` continua disponível durante a execução. Planos inativos são omitidos. A consulta histórica considera eventos até o fim da data informada, mas usa o cadastro e a ativação atuais dos planos; não representa auditoria histórica.
+- Os planos usam dias corridos. Não há programação por horímetro nem previsão estatística de falhas; as horas são medições semanais e não determinam o instante exato de um vencimento.
 - O status é derivado de manutenções e falhas abertas: manutenção aberta tem prioridade sobre falha aberta; sem ambas, o status é operacional.
 - O custo de uma manutenção concluída é replicado em um único gasto automático; não some a coluna de custo das manutenções ao total de gastos, pois isso contaria a mesma despesa duas vezes. Despesas independentes não devem repetir custos já incluídos em manutenção.
 - As funções de total agregam todo o histórico; a função de risco usa a data informada e regras de demonstração. A análise semanal não comprova causalidade entre partidas e falhas.
@@ -113,4 +144,4 @@ Substitua a URL pelo endereço real e faça a autenticação solicitada pelo Git
 
 ## 8. Validação
 
-Os testes automatizados incluídos verificam funções, procedures, triggers e restrições. Os resultados acima são esperados, não um registro de execução: o ambiente de geração não possui servidor PostgreSQL instalado. Execute os comandos da seção 3 e confirme as mensagens `OK` antes da entrega.
+Instalação, carga, consultas e testes foram executados com sucesso em PostgreSQL 19 em uma instância temporária isolada. A suíte verifica totais da carga, classificação por data, renovação dos planos, conclusão futura, rejeição de duplicidade e de plano/funcionário inativo, prioridade de status, resolução de falhas, sincronização de gastos, integridade dos vínculos, limites de horas e medições ausentes versus zero. Os testes dependem da carga inicial e revertem suas alterações com `ROLLBACK`; confirme as mensagens `OK` ao executar no seu ambiente.

@@ -1,3 +1,24 @@
+-- Obtém motor e tipo do plano para evitar vinculações incompatíveis.
+CREATE PROCEDURE sp_iniciar_manutencao_planejada(p_plano integer, p_funcionario integer,
+    p_inicio timestamp)
+LANGUAGE plpgsql AS $$
+DECLARE v_plano planos_manutencao%ROWTYPE;
+BEGIN
+    SELECT * INTO v_plano FROM planos_manutencao WHERE id=p_plano FOR UPDATE;
+    IF NOT FOUND OR NOT v_plano.ativo THEN
+        RAISE EXCEPTION 'Plano inexistente ou inativo';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM funcionarios WHERE id=p_funcionario AND ativo) THEN
+        RAISE EXCEPTION 'Funcionario inexistente ou inativo';
+    END IF;
+    IF EXISTS (SELECT 1 FROM manutencoes WHERE plano_id=p_plano AND data_fim IS NULL) THEN
+        RAISE EXCEPTION 'Plano ja possui manutencao em andamento';
+    END IF;
+    INSERT INTO manutencoes(motor_id, funcionario_id, tipo_id, plano_id, data_inicio, descricao)
+    VALUES (v_plano.motor_id,p_funcionario,v_plano.tipo_id,v_plano.id,p_inicio,v_plano.descricao);
+END;
+$$;
+
 CREATE PROCEDURE sp_registrar_manutencao(p_motor integer, p_funcionario integer, p_tipo integer,
     p_inicio timestamp, p_descricao text)
 LANGUAGE plpgsql AS $$
