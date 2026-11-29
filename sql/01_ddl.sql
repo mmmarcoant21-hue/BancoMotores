@@ -16,6 +16,24 @@ CREATE TABLE motores (
     status varchar(20) NOT NULL DEFAULT 'OPERACIONAL'
         CHECK (status IN ('OPERACIONAL','EM_MANUTENCAO','COM_FALHA'))
 );
+-- Sem FK para preservar o cadastro original mesmo se o registro for excluído.
+CREATE TABLE log_cadastro_funcionarios (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    funcionario_id integer NOT NULL,
+    data_cadastro timestamptz NOT NULL DEFAULT clock_timestamp(),
+    usuario_banco text NOT NULL DEFAULT session_user,
+    dados_cadastro jsonb NOT NULL
+);
+CREATE TABLE log_cadastro_motores (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    motor_id integer NOT NULL,
+    data_cadastro timestamptz NOT NULL DEFAULT clock_timestamp(),
+    usuario_banco text NOT NULL DEFAULT session_user,
+    dados_cadastro jsonb NOT NULL
+);
+CREATE INDEX idx_log_cadastro_funcionarios ON log_cadastro_funcionarios(funcionario_id, data_cadastro);
+CREATE INDEX idx_log_cadastro_motores ON log_cadastro_motores(motor_id, data_cadastro);
+
 CREATE TABLE tipos_manutencao (
     id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     nome varchar(40) NOT NULL UNIQUE,

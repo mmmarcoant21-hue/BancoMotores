@@ -46,3 +46,8 @@ SELECT m.codigo,m.setor FROM motores m WHERE NOT EXISTS (
 SELECT 1 FROM manutencoes a JOIN tipos_manutencao t ON t.id=a.tipo_id
 WHERE a.motor_id=m.id AND t.nome='Preventiva' AND a.data_fim >= DATE '2026-10-24'
 AND a.data_fim < DATE '2026-11-23') ORDER BY m.codigo;
+
+-- 13. Logs dos cadastros de funcionários, incluindo dados originais.
+SELECT * FROM log_cadastro_funcionarios ORDER BY data_cadastro DESC,id DESC;
+-- 14. Logs dos cadastros de motores, incluindo dados originais.
+SELECT * FROM log_cadastro_motores ORDER BY data_cadastro DESC,id DESC;

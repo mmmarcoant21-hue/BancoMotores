@@ -14,6 +14,7 @@ Armazenar e consultar dados de motores de uma empresa industrial para apoiar o a
 | Modelo físico | `sql/01_ddl.sql` (tipos, chaves, restrições e índices) |
 | Planejamento recorrente | `planos_manutencao`, `fn_planejamento_manutencao` e `vw_planejamento_manutencao` |
 | Cobertura das medições | `vw_medicoes_pendentes` |
+| Logs de cadastro | `log_cadastro_funcionarios`, `log_cadastro_motores` e triggers em `sql/06_triggers.sql` |
 | DDL | `sql/01_ddl.sql` |
 | DML | `sql/02_dml.sql` |
 | Views | `sql/03_views.sql` |
@@ -115,6 +116,7 @@ ROLLBACK;
 
 ## 6. Regras e limitações
 
+- Cada cadastro de funcionário ou motor gera automaticamente um log com ID do registro, data/hora com fuso, usuário da conexão PostgreSQL e uma cópia dos dados originais em JSONB. O log permanece após alterações ou exclusões do cadastro. Se a transação for revertida, o log também é revertido. Os triggers registram inclusões, sem gerar novos logs em atualizações.
 - Cada motor tem no máximo uma medição de partidas e uma de horas por semana (iniciada na segunda-feira).
 - A view de medições pendentes considera todas as semanas encerradas desde a semana da instalação, inclusive a primeira semana parcial. A carga fictícia só contém novembro de 2026, portanto as lacunas anteriores também aparecem. Zero medido é diferente de ausência; a semana atual não é cobrada antes de encerrar.
 - Cada plano possui tipo, motor, primeiro vencimento e intervalo positivo em dias. A próxima data é a conclusão vinculada mais recente mais o intervalo; sem conclusão, vale o primeiro vencimento. Serviços avulsos não renovam planos.
@@ -124,7 +126,7 @@ ROLLBACK;
 - O status é derivado de manutenções e falhas abertas: manutenção aberta tem prioridade sobre falha aberta; sem ambas, o status é operacional.
 - O custo de uma manutenção concluída é replicado em um único gasto automático; não some a coluna de custo das manutenções ao total de gastos, pois isso contaria a mesma despesa duas vezes. Despesas independentes não devem repetir custos já incluídos em manutenção.
 - As funções de total agregam todo o histórico; a função de risco usa a data informada e regras de demonstração. A análise semanal não comprova causalidade entre partidas e falhas.
-- O projeto é didático, destinado à execução local e demonstrações sequenciais. Não implementa permissões granulares, auditoria, bloqueios de concorrência, nem proteção contra alterações diretas de campos derivados; use as procedures e não altere diretamente status/gastos gerados.
+- O projeto é didático, destinado à execução local e demonstrações sequenciais. Não implementa permissões granulares, auditoria completa de alterações e exclusões, bloqueios de concorrência dos status, nem proteção contra alterações diretas de campos derivados; use as procedures e não altere diretamente status/gastos gerados. Os logs de cadastro não possuem proteção contra alteração manual.
 - Excluir uma manutenção exclui o gasto associado; em produção seria preferível manter histórico com auditoria ou estorno.
 
 ## 7. Entrega no GitHub

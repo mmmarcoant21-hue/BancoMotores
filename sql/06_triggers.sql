@@ -1,3 +1,24 @@
+-- Cada inclusão registra os dados originais na mesma transação do cadastro.
+CREATE FUNCTION fn_trg_log_cadastro_funcionario() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    INSERT INTO log_cadastro_funcionarios(funcionario_id, dados_cadastro)
+    VALUES (NEW.id, to_jsonb(NEW));
+    RETURN NEW;
+END;
+$$;
+CREATE TRIGGER trg_log_cadastro_funcionario AFTER INSERT ON funcionarios
+FOR EACH ROW EXECUTE FUNCTION fn_trg_log_cadastro_funcionario();
+
+CREATE FUNCTION fn_trg_log_cadastro_motor() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    INSERT INTO log_cadastro_motores(motor_id, dados_cadastro)
+    VALUES (NEW.id, to_jsonb(NEW));
+    RETURN NEW;
+END;
+$$;
+CREATE TRIGGER trg_log_cadastro_motor AFTER INSERT ON motores
+FOR EACH ROW EXECUTE FUNCTION fn_trg_log_cadastro_motor();
+
 CREATE FUNCTION fn_trg_atualizar_status() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
     IF TG_OP = 'DELETE' THEN
