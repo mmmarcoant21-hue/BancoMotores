@@ -37,8 +37,8 @@ gestao-motores-industriais/
     ├── 00_database.sql
     ├── 01_ddl.sql
     ├── 02_dml.sql
-    ├── 03_views.sql
-    ├── 04_functions.sql
+    ├── 03_functions.sql
+    ├── 04_views.sql
     ├── 05_procedures.sql
     ├── 06_triggers.sql
     ├── 07_consultas.sql
@@ -50,8 +50,8 @@ gestao-motores-industriais/
 | [00_database.sql](sql/00_database.sql) | Criação do banco `gestao_motores` |
 | [01_ddl.sql](sql/01_ddl.sql) | Definição das tabelas, chaves, restrições e índices |
 | [02_dml.sql](sql/02_dml.sql) | Carga de dados fictícios e exemplos de manipulação |
-| [03_views.sql](sql/03_views.sql) | Visões para acompanhamento e consulta |
-| [04_functions.sql](sql/04_functions.sql) | Cálculo de indicadores, risco e planejamento |
+| [03_functions.sql](sql/04_functions.sql) | Cálculo de indicadores, risco e planejamento |
+| [04_views.sql](sql/03_views.sql) | Visões para acompanhamento e consulta |
 | [05_procedures.sql](sql/05_procedures.sql) | Operações de manutenção, falhas e cadastro de funcionário |
 | [06_triggers.sql](sql/06_triggers.sql) | Automações de logs, situação dos motores, gastos e validações |
 | [07_consultas.sql](sql/07_consultas.sql) | Consultas para demonstração dos resultados |
